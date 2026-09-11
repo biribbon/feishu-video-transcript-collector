@@ -127,7 +127,11 @@ def extract_audio(url: str, output_dir: Path | None = None) -> Path:
 
     if platform == "xiaohongshu":
         from .platforms.xhs import extract_audio as _xhs_audio
-        return _xhs_audio(url, output_dir)
+        try:
+            return _xhs_audio(url, output_dir)
+        except Exception as exc:
+            logger.warning("小红书 TikHub/网页音频提取失败，回退 yt-dlp: %s", exc)
+            return _extract_audio_ytdlp(url, platform, output_dir)
 
     if platform == "wechat_channels":
         from .platforms.wechat_channels import extract_audio as _wechat_audio
