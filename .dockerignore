@@ -1,0 +1,11 @@
+.git
+.github
+.env
+.env.*
+!.env.employee.example
+**/.venv
+**/__pycache__
+**/*.pyc
+**/*cookies*.txt
+logs
+dist
