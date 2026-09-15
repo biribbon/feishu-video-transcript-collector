@@ -53,7 +53,6 @@ def main() -> int:
         values["FEISHU_TARGET_DOC_URL"] = ask("飞书文档完整 URL")
         values["FEISHU_TARGET_WIKI_TOKEN"] = ""
         values["FEISHU_TARGET_WIKI_URL"] = ""
-    values["DOUYIN_COOKIES_FILE"] = ""
 
     content = "\n".join(f"{key}={value}" for key, value in values.items()) + "\n"
     TARGET.write_text(content, encoding="utf-8")

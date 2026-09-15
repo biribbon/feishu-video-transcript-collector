@@ -43,7 +43,9 @@ def collect(url: str) -> CollectResult:
 
     audio_path = None
 
-    if material.content_type == "image_text" and len(material.transcript) >= 200:
+    if material.content_type == "image_text" and (
+        material.platform == "zhihu" or len(material.transcript) >= 200
+    ):
         # 图文且正文够长：直接用 desc
         logger.info("图文内容，正文 %d 字，跳过音频提取", len(material.transcript))
     else:

@@ -6,9 +6,10 @@ from zoneinfo import ZoneInfo
 from .types import VideoMaterial
 
 PLATFORM_LABEL = {
+    "bilibili": "B站",
+    "zhihu": "知乎",
     "douyin": "抖音",
     "xiaohongshu": "小红书",
-    "bilibili": "B站",
     "wechat_channels": "视频号",
 }
 

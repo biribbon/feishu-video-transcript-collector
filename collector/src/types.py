@@ -8,7 +8,7 @@ from datetime import datetime
 class VideoMaterial:
     """视频素材完整信息"""
 
-    platform: str  # "douyin" | "xiaohongshu" | "bilibili"
+    platform: str  # "douyin" | "xiaohongshu" | "wechat_channels" | "bilibili" | "zhihu"
     title: str
     author: str
     url: str

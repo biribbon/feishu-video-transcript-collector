@@ -32,9 +32,10 @@ _seen_messages: dict[str, float] = {}
 _seen_lock = threading.Lock()
 
 PLATFORM_LABEL = {
+    "bilibili": "B站",
+    "zhihu": "知乎",
     "douyin": "抖音",
     "xiaohongshu": "小红书",
-    "bilibili": "B站",
     "wechat_channels": "视频号",
 }
 
@@ -235,7 +236,7 @@ def make_handler(
             _reply_text(
                 client,
                 message_id,
-                "不支持的平台链接，目前支持：抖音、小红书、B站、视频号",
+                "不支持的平台链接，目前支持：抖音、小红书、B站、视频号、知乎（回答/文章）",
             )
             return
 

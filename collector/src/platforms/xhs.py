@@ -1,4 +1,4 @@
-"""小红书元数据与音频提取（TikHub App V2，网页/yt-dlp 兜底）。"""
+"""小红书元数据与音频提取（TikHub App V2，网页 兜底）。"""
 
 import json
 import logging

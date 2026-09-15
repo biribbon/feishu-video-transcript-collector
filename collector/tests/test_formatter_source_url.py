@@ -8,9 +8,10 @@ from src.types import VideoMaterial
 class SourceUrlTests(unittest.TestCase):
     def test_original_link_in_both_output_modes_for_all_platforms(self):
         links = {
+            "bilibili": "https://www.bilibili.com/video/BV1M1421t7hT",
+            "zhihu": "https://www.zhihu.com/question/123/answer/456",
             "douyin": "https://v.douyin.com/example/",
             "xiaohongshu": "http://xhslink.cn/o/example?xsec_token=test&source=share",
-            "bilibili": "https://b23.tv/example",
             "wechat_channels": "https://weixin.qq.com/sph/example",
         }
         for platform, url in links.items():
