@@ -51,7 +51,6 @@ def collect(url: str) -> CollectResult:
             audio_path = extract_audio(url)
             material.audio_path = str(audio_path)
             asr_text = transcribe_audio(audio_path)
-            asr_text = segment_transcript(asr_text)
             # ASR 结果比 desc 长就用 ASR
             if len(asr_text) > len(material.transcript):
                 material.transcript = asr_text
@@ -59,6 +58,9 @@ def collect(url: str) -> CollectResult:
             logger.warning("音频提取/ASR 失败，保留已有正文: %s", e)
             if not material.transcript:
                 raise
+
+    # 确定最终正文后统一分段：包括图文、ASR 和音频失败时保留的正文。
+    material.transcript = segment_transcript(material.transcript)
 
     # 检查 ASR 质量：每分钟少于 200 字可能漏内容
     content_warning = ""

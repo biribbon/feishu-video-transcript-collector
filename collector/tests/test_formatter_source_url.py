@@ -43,6 +43,7 @@ class SourceUrlTests(unittest.TestCase):
                                  content_type="image_text", transcript="正文" * 100)
         original = "https://xhslink.cn/o/example"
         with patch("main.fetch_metadata", return_value=material), \
+                patch("main.segment_transcript", side_effect=lambda text: text), \
                 patch("main.summarize", return_value="摘要"), \
                 patch("main.analyze_emotions", return_value={}), \
                 patch("main.extract_audio") as extract:

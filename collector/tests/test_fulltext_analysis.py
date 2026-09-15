@@ -66,6 +66,31 @@ class FullTextAnalysisTests(unittest.TestCase):
             self.assertEqual(summarize("", "", "原文"), "")
             self.assertEqual(analyze_emotions("", "", "原文"), {})
 
+    def test_segmentation_preserves_punctuation_and_numbers(self):
+        original = "收入100元。\n成本50元！"
+        for changed in ["收入100元，成本50元！", "收入1000元。成本50元！"]:
+            with patch("src.summarizer.httpx.post", return_value=response(changed)):
+                self.assertEqual(segment_transcript(original), original)
+        with patch("src.summarizer.httpx.post", return_value=response("收入100元。成本50元！")):
+            self.assertEqual(segment_transcript(original), "收入100元。成本50元！")
+
+    def test_final_body_segmented_once_for_video_and_fallback(self):
+        from main import collect
+        for asr, fail in [("完整转写文本。观点转换。", False), ("短", False), ("", True)]:
+            material = VideoMaterial("douyin", "标题", "作者", "https://example.com",
+                                     transcript="原有正文。第二句。")
+            original = material.transcript
+            with patch("main.fetch_metadata", return_value=material), \
+                    patch("main.extract_audio", side_effect=RuntimeError("失败") if fail else None, return_value=None), \
+                    patch("main.transcribe_audio", return_value=asr), \
+                    patch("main.segment_transcript", side_effect=lambda text: text.replace("。", "。\n")) as segment, \
+                    patch("main.summarize", return_value="摘要"), \
+                    patch("main.analyze_emotions", return_value=EMOTIONS):
+                result = collect(material.url)
+            selected = asr if not fail and len(asr) > len(original) else original
+            segment.assert_called_once_with(selected)
+            self.assertEqual(result.material.transcript, selected.replace("。", "。\n"))
+
     def test_empty_input_or_missing_key_skips_requests(self):
         with patch("src.summarizer.httpx.post") as post:
             self.assertEqual(analyze_emotions("", "", ""), {})
@@ -81,9 +106,11 @@ class FullTextAnalysisTests(unittest.TestCase):
             material = VideoMaterial("xiaohongshu", "标题", "作者", "https://example.com",
                                      transcript="全文" * 2000, content_type="image_text")
             with patch("main.fetch_metadata", return_value=material), \
+                    patch("main.segment_transcript", side_effect=lambda text: text) as segment, \
                     patch("main.summarize", return_value="摘要") as summary, \
                     patch("main.analyze_emotions", return_value=emotions) as analyze:
                 result = collect(material.url)
+            segment.assert_called_once_with(material.transcript)
             summary.assert_called_once_with("标题", "作者", material.transcript)
             analyze.assert_called_once_with("标题", "作者", material.transcript)
             self.assertEqual(result.material.emotion_analysis, emotions)
