@@ -1,7 +1,4 @@
-"""阿里百炼 qwen3-asr-flash 语音转文字（长音频自动分片 + 偶发 500 容错）
-
-替代硅基流动 SenseVoiceSmall（后者整池 50603 无可用通道）。
-"""
+"""语音转写：默认硅基流动星辰 Ultra，可显式切回阿里百炼。"""
 
 import base64
 import logging
@@ -16,7 +13,11 @@ from .platform import FFMPEG_BIN
 
 logger = logging.getLogger(__name__)
 
-ASR_MODEL = os.getenv("ASR_MODEL", "qwen3-asr-flash")
+ASR_PROVIDER = os.getenv("ASR_PROVIDER", "siliconflow").strip().lower()
+ASR_MODEL = os.getenv("ASR_MODEL") or (
+    "qwen3-asr-flash" if ASR_PROVIDER == "dashscope"
+    else "XingChenAGI/XingChenASR-V3.2-Ultra"
+)
 ASR_BASE = os.getenv(
     "DASHSCOPE_BASE", "https://dashscope.aliyuncs.com/compatible-mode/v1"
 )
@@ -80,6 +81,8 @@ def _split_audio(audio_path: Path) -> list[Path]:
 
 def _transcribe_single(audio_path: Path, api_key: str) -> str:
     """转写单个音频文件（阿里 qwen3-asr-flash，对偶发 5xx 重试退避）"""
+    if ASR_PROVIDER == "siliconflow":
+        return _transcribe_siliconflow(audio_path, api_key)
     b64 = base64.b64encode(audio_path.read_bytes()).decode("utf-8")
     payload = {
         "model": ASR_MODEL,
@@ -117,13 +120,48 @@ def _transcribe_single(audio_path: Path, api_key: str) -> str:
     raise RuntimeError("ASR 重试用尽")
 
 
+def _transcribe_siliconflow(audio_path: Path, api_key: str) -> str:
+    """按官方 multipart 接口上传音频；重试时重新打开文件，避免空文件重传。"""
+    if audio_path.stat().st_size > 50_000_000:
+        raise RuntimeError("硅基流动 ASR 单文件不能超过 50MB")
+    endpoint = "https://api.siliconflow.cn/v1/audio/transcriptions"
+    for attempt in range(4):
+        try:
+            with audio_path.open("rb") as audio:
+                response = httpx.post(
+                    endpoint,
+                    headers={"Authorization": f"Bearer {api_key}"},
+                    data={"model": ASR_MODEL},
+                    files={"file": (audio_path.name, audio, "audio/mpeg")},
+                    timeout=300,
+                )
+            if response.status_code == 429 or response.status_code >= 500:
+                response.raise_for_status()
+            if response.status_code != 200:
+                raise RuntimeError(f"硅基流动 ASR 请求失败（HTTP {response.status_code}）")
+            text = response.json().get("text")
+            if not isinstance(text, str):
+                raise RuntimeError("硅基流动 ASR 响应缺少 text 字符串")
+            return text
+        except (httpx.TransportError, httpx.HTTPStatusError):
+            if attempt == 3:
+                raise
+            delay = (2, 4, 8)[attempt]
+            logger.warning("硅基流动 ASR 临时错误，%d 秒后重试", delay)
+            time.sleep(delay)
+    raise RuntimeError("硅基流动 ASR 重试用尽")
+
+
 def transcribe_audio(audio_path: Path) -> str:
     """将本地音频文件转写为文字（长音频自动分片，某段失败降级跳过）"""
-    api_key = os.getenv("DASHSCOPE_API_KEY", "")
+    if ASR_PROVIDER not in {"siliconflow", "dashscope"}:
+        raise RuntimeError("ASR_PROVIDER 必须是 siliconflow 或 dashscope")
+    key_name = "SILICONFLOW_API_KEY" if ASR_PROVIDER == "siliconflow" else "DASHSCOPE_API_KEY"
+    api_key = os.getenv(key_name, "")
     if not api_key:
-        raise RuntimeError("缺少 DASHSCOPE_API_KEY 环境变量")
+        raise RuntimeError(f"缺少 {key_name} 环境变量")
 
-    logger.info("正在转写音频（阿里 qwen3-asr-flash）...")
+    logger.info("正在转写音频（%s / %s）...", ASR_PROVIDER, ASR_MODEL)
     chunks = _split_audio(audio_path)
 
     if len(chunks) == 1:

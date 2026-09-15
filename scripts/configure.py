@@ -31,9 +31,10 @@ def main() -> int:
     values = {
         "TIKHUB_API_KEY": ask("TikHub API Key", secret=True),
         "TIKHUB_BASE_URL": ask("TikHub API 域名", default="https://api.tikhub.dev"),
-        "DASHSCOPE_API_KEY": ask("阿里百炼 DashScope API Key", secret=True),
+        "DASHSCOPE_API_KEY": "",
         "DASHSCOPE_BASE": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-        "ASR_MODEL": "qwen3-asr-flash",
+        "ASR_PROVIDER": "siliconflow",
+        "ASR_MODEL": "XingChenAGI/XingChenASR-V3.2-Ultra",
         "SILICONFLOW_API_KEY": ask("硅基流动 API Key", secret=True),
         "FEISHU_BOT_APP_ID": ask("飞书 App ID"),
         "FEISHU_BOT_APP_SECRET": ask("飞书 App Secret", secret=True),

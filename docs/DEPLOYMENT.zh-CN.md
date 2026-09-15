@@ -11,8 +11,8 @@
 | 服务 | 用途 | 是否必须 |
 |---|---|---|
 | TikHub | 抖音、小红书、视频号的元数据和视频地址 | 使用这三个平台时必须，由员工自行注册充值 |
-| 阿里云百炼 DashScope | `qwen3-asr-flash` 语音转文字 | 视频文案提取必须，由员工自行开通 |
-| 硅基流动 | DeepSeek-V3 全文分段、摘要、情绪分析 | 不配置仍可转写，但没有摘要和情绪分析 |
+| 硅基流动 | XingChenAGI/XingChenASR-V3.2-Ultra 转写，以及 DeepSeek-V3 分段、摘要、情绪分析 | 默认必须，填写自己的 SILICONFLOW_API_KEY |
+| 阿里云百炼 DashScope | `qwen3-asr-flash` 转写备选 | 默认不调用；切回时配置 ASR_PROVIDER=dashscope、ASR_MODEL=qwen3-asr-flash 和 DASHSCOPE_API_KEY |
 | 飞书开放平台 | 接收消息、回复消息、写入员工文档 | 必须，使用员工所在企业的自建应用 |
 
 目前支持：抖音、小红书、B 站、视频号。抖音、小红书和视频号优先使用 TikHub；
@@ -27,8 +27,8 @@ API token。删除它会失去 B 站支持并降低小红书提取的容错能�
 
 1. TikHub：注册、验证邮箱、充值并创建 API Key。中国大陆网络使用
    `https://api.tikhub.dev`，海外使用 `https://api.tikhub.io`。
-2. 阿里云百炼：开通模型服务并创建 API Key。
-3. 硅基流动：创建 API Key，用于 DeepSeek 摘要与情绪分析。
+2. 阿里云百炼：仅在选择阿里转写时需要开通。
+3. 硅基流动：创建 API Key，用于星辰 Ultra 转写及 DeepSeek 分段、摘要与情绪分析。
 4. 密钥只填写到本机 `.env`，不要发到群聊、截图、网盘或提交 Git。
 
 参考入口：
@@ -130,6 +130,6 @@ systemd 服务。移动项目目录后，需要重新运行安装脚本以更新
 - 收不到消息：检查应用已发布、机器人已加入会话、长连接事件和消息事件已开启。
 - 能回复但写不了文档：检查文档可编辑权限、doc ID，以及应用的云文档权限。
 - 抖音/小红书/视频号 401 或 402：检查员工自己的 TikHub Key、余额和 API 域名。
-- ASR 失败：检查百炼 Key、账户额度、服务器是否能访问 DashScope。
+- ASR 失败：检查当前 ASR_PROVIDER 对应的密钥和模型权限。默认使用硅基流动 audio/transcriptions 接口；单文件限制 1 小时/50MB，项目保留 170 秒分片和自动重试，不自动切换阿里。
 - 没有摘要/情绪分析：检查硅基流动 Key；这不会影响已经生成的逐字稿。
 - Linux 服务反复重启：用 `journalctl` 查看错误，不要把完整日志和 `.env` 发到群里。

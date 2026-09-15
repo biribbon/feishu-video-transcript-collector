@@ -6,6 +6,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+# 先加载配置，再导入按环境选择模型的模块。
+load_dotenv(Path(__file__).parent.parent / ".env")
+
 from src.platform import extract_audio, fetch_metadata
 from src.summarizer import analyze_emotions, segment_transcript, summarize
 from src.transcriber import transcribe_audio

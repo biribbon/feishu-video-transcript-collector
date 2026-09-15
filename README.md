@@ -11,7 +11,7 @@
 - 飞书 WebSocket 长连接，无需公网回调地址。
 - 支持抖音、小红书、B 站、视频号链接。
 - 提取标题、作者、发布时间、点赞/收藏/评论/播放量及原始链接。
-- 视频音频自动分片，通过阿里云百炼 `qwen3-asr-flash` 转写。
+- 视频音频自动分片，通过硅基流动 `XingChenAGI/XingChenASR-V3.2-Ultra` 转写。
 - 使用硅基流动 DeepSeek-V3 对全文分段、总结并分析浅层/深层情绪。
 - 结果写入普通飞书文档或知识库文档。
 - 并发队列、消息去重、网络重试、临时视频自动清理。
@@ -23,7 +23,7 @@
 飞书消息
   → 识别平台并获取元数据
   → 下载临时视频并提取音频
-  → 阿里百炼 ASR 转写
+  → 硅基流动星辰 Ultra ASR 转写
   → DeepSeek 全文分段、摘要、情绪分析
   → 追加至飞书文档
   → 删除本地临时媒体
@@ -34,7 +34,7 @@
 | 服务 | 用途 | 说明 |
 |---|---|---|
 | TikHub | 抖音、小红书、视频号解析 | 需要用户自己的 API Key；中国大陆推荐 `.dev` 域名 |
-| 阿里云百炼 | 语音转文字 | 使用 `qwen3-asr-flash` |
+| 硅基流动 ASR | 语音转文字 | 默认 `XingChenAGI/XingChenASR-V3.2-Ultra`，复用硅基流动密钥 |
 | 硅基流动 | 摘要与情绪分析 | 不配置时仍可保留逐字稿 |
 | 飞书开放平台 | 消息接入和文档写入 | 使用企业自建应用 |
 | ffmpeg | 音视频处理 | 系统依赖 |
@@ -96,7 +96,8 @@ docker compose logs -f
 
 ```dotenv
 TIKHUB_API_KEY=
-DASHSCOPE_API_KEY=
+ASR_PROVIDER=siliconflow
+ASR_MODEL=XingChenAGI/XingChenASR-V3.2-Ultra
 SILICONFLOW_API_KEY=
 FEISHU_BOT_APP_ID=
 FEISHU_BOT_APP_SECRET=

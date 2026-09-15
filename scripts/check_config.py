@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE = ROOT / ".env"
 REQUIRED = {
     "TIKHUB_API_KEY": "TikHub（抖音/视频号）",
-    "DASHSCOPE_API_KEY": "阿里百炼 ASR",
     "SILICONFLOW_API_KEY": "硅基流动摘要/情绪分析",
     "FEISHU_BOT_APP_ID": "飞书 App ID",
     "FEISHU_BOT_APP_SECRET": "飞书 App Secret",
@@ -27,6 +26,9 @@ def main() -> int:
 
     values = {key: str(value or "").strip() for key, value in dotenv_values(ENV_FILE).items()}
     failures = 0
+    if values.get("ASR_PROVIDER", "siliconflow") == "dashscope" and not values.get("DASHSCOPE_API_KEY"):
+        print("FAIL  阿里百炼 ASR：缺少 DASHSCOPE_API_KEY")
+        failures += 1
     for key, label in REQUIRED.items():
         if values.get(key):
             print(f"OK    {label}")
