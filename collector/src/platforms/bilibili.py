@@ -26,6 +26,8 @@ def detail(url: str) -> tuple[dict, dict]:
         data = request("/api/v1/bilibili/web/fetch_one_video", bv_id=bv[1])
     elif av:
         data = request("/api/v1/bilibili/web/fetch_video_detail", aid=av[1])
+        # AV 详情是聚合接口，视频详情位于 View；BV 接口直接返回详情。
+        data = data.get("View") or data
     else:
         raise ValueError("请发送 B站视频详情链接或 b23.tv 视频分享链接")
     page_number = int(parse_qs(parsed.query).get("p", ["1"])[0])

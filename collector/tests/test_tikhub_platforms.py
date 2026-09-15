@@ -86,3 +86,21 @@ class TikHubPlatformsTests(unittest.TestCase):
                 tikhub_common.request("/test")
         self.assertEqual(get.call_count, 4)
         self.assertEqual([c.args[0] for c in sleep.call_args_list], [2,4,8])
+
+    def test_av_aggregate_response(self):
+        bilibili.detail.cache_clear()
+        data = {"View": dict(bvid="BV123", title="视频", pages=[dict(page=1,cid=1,duration=10)])}
+        with patch.object(bilibili, "request", return_value=data):
+            m = bilibili.fetch_metadata("https://www.bilibili.com/video/av123")
+        self.assertEqual(m.duration, 10)
+        bilibili.detail.cache_clear()
+
+    def test_transport_timeout_retries(self):
+        import httpx
+        with patch.dict("os.environ", {"TIKHUB_API_KEY": "test-only"}), \
+             patch.object(tikhub_common.httpx, "get", side_effect=httpx.ReadTimeout("timeout")) as get, \
+             patch.object(tikhub_common.time, "sleep") as sleep:
+            with self.assertRaises(httpx.ReadTimeout):
+                tikhub_common.request("/test")
+        self.assertEqual(get.call_count, 4)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [2,4,8])
