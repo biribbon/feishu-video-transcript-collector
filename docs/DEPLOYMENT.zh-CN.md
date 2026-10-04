@@ -4,7 +4,7 @@
 不会连接原机器人的服务器，也不包含原机器人的密钥、Cookie、日志或素材。
 
 若由员工自己的 Codex 安装，请只让 Codex 读取根目录 `CODEX_SETUP.md`，执行其中
-对应系统的固定命令；无需让它分析或重写项目，能显著减少 token 消耗。
+对应部署位置的固定命令；安装前必须先问是自己的服务器还是当前电脑，不能根据当前操作系统默认本机安装。无需分析或重写项目。
 
 ## 功能与费用归属
 
@@ -24,7 +24,7 @@
    `https://api.tikhub.dev`，海外使用 `https://api.tikhub.io`。
 2. 阿里云百炼：仅在选择阿里转写时需要开通。
 3. 硅基流动：创建 API Key，用于星辰 Ultra 转写及 DeepSeek 分段、摘要与情绪分析。
-4. 密钥只填写到本机 `.env`，不要发到群聊、截图、网盘或提交 Git。
+4. 密钥只填写到目标部署机器的 `.env`，不要发到群聊、截图、网盘或提交 Git。
 
 参考入口：
 
@@ -92,11 +92,22 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 ## 四、Linux 服务器常驻部署
 
-建议 Ubuntu 22.04/24.04。将安装包上传并解压后：
+自动首次安装支持 Ubuntu 24.04，需要 root 或 sudo 权限。Python 要求 3.11+，其他系统需单独适配，不要直接执行 apt 安装器。
+
+在当前电脑克隆项目后运行（Windows 将 python3 换成 py -3）：
 
 ```bash
-./scripts/setup-local.sh
-./scripts/configure.py
+python3 scripts/deploy-server.py
+```
+
+依次填写服务器地址、SSH 用户名和端口；确认目标，核对首次连接的主机指纹。
+服务器密码由本人在 SSH password 提示处输入，不回显；脚本不接收、不保存密码。
+登录后自动在远程克隆和安装，再由本人输入 API 与飞书配置，注册常驻服务。
+已有目录或服务时会停止，避免覆盖配置或中断任务。
+
+如果已经 SSH 登录服务器并克隆项目，直接运行：
+
+```bash
 ./scripts/install-server.sh
 ```
 
@@ -109,7 +120,7 @@ sudo journalctl -u feishu-content-collector -f
 ```
 
 安装脚本会创建独立虚拟环境，将 `.env` 权限设为仅当前用户可读写，并注册
-systemd 服务。移动项目目录后，需要重新运行安装脚本以更新服务路径。
+systemd 服务（以安装用户身份运行）。已有服务时首次安装脚本会停止；更新或迁移目录需先等任务完成、备份，再单独调整服务，不要盲目重装。
 
 ## 五、验证
 
