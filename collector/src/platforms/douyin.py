@@ -201,6 +201,13 @@ def fetch_metadata(url: str) -> VideoMaterial:
 
     aweme_type = _safe_int(detail.get("aweme_type"))
     is_image_text = aweme_type in (68, 150)
+    if is_image_text:
+        # 图文 desc 是正文，preview_title 也可能是完整正文；不能作为标题兜底。
+        # 只使用原帖独立标题，不生成或截取正文来冒充作者标题。
+        item_title = detail.get("item_title")
+        title = (
+            _clean_text(item_title) if isinstance(item_title, str) else ""
+        ) or "抖音图文（未提供独立标题）"
     logger.info("aweme_type=%d, is_image_text=%s", aweme_type, is_image_text)
 
     url_type = "note" if is_image_text else "video"
