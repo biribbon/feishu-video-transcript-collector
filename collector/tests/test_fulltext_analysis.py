@@ -48,48 +48,111 @@ class FullTextAnalysisTests(unittest.TestCase):
             self.assertEqual(analyze_emotions("", "", "原文"), {})
             self.assertEqual(summarize("", "", "原文"), "")
 
-    def test_segment_sends_full_text_and_preserves_tail_on_truncation(self):
-        transcript = "逐字原文" * 1500 + "最后结论"
-        with patch("src.summarizer.httpx.post", return_value=response(transcript[:4000], "length")) as post:
-            self.assertEqual(segment_transcript(transcript), transcript)
-        self.assertIn(transcript, post.call_args.kwargs["json"]["messages"][0]["content"])
+    @staticmethod
+    def segment_requests(answer):
+        client = Mock()
+        client.__enter__ = Mock(return_value=client)
+        client.__exit__ = Mock(return_value=False)
+        client.post.side_effect = answer
+        return client
 
-    def test_segment_accepts_only_whitespace_changes(self):
-        with patch("src.summarizer.httpx.post", return_value=response("第一句。\n\n第二句。")):
-            self.assertEqual(segment_transcript("第一句。第二句。"), "第一句。  \n第二句。")
-        with patch("src.summarizer.httpx.post", return_value=response("改写后。")):
-            self.assertEqual(segment_transcript("原文。"), "原文。")
+    @staticmethod
+    def rows(kwargs):
+        messages = kwargs["json"]["messages"]
+        return json.loads(messages[1]["content"])["编号原文"]
+
+    def test_segment_batches_context_and_retries_only_bad_batches(self):
+        sentences = [f"第{i}句原文。" for i in range(75)]
+        transcript = "".join(sentences)
+        batches = []
+
+        def answer(*args, **kwargs):
+            rows = self.rows(kwargs)
+            ids = [i for i, _, _ in rows if type(i) is int]
+            batches.append((ids[0], rows))
+            if ids[0] == 31:
+                return response("[33]" if len(batches) % 2 else "[]", "length")
+            return response(json.dumps(ids[4:5]))
+
+        with patch("src.paragraphs.httpx.Client", return_value=self.segment_requests(answer)):
+            result = segment_transcript(transcript)
+        self.assertEqual([number for number, _ in batches], [2, 31, 31, 31, 61])
+        self.assertEqual(batches[1][1][0][:2], ["参考", sentences[27]])
+        self.assertEqual(batches[1][1][-1][:2], ["参考", sentences[62]])
+        self.assertEqual(result.replace("\n", ""), transcript)
+        self.assertEqual(len(result.splitlines()), 3)
+        self.assertTrue(result.endswith(sentences[-1]))
+
+    def test_rejects_invalid_number_sequences_before_retrying(self):
+        for raw in ["[true]", "[1]", "[3,2]", "[2,2]", "[999]", "{}"]:
+            transcript = "第一句。第二句。第三句。"
+            client = self.segment_requests(iter([response(raw), response("[3]")]))
+            with self.subTest(raw=raw), patch("src.paragraphs.httpx.Client", return_value=client):
+                self.assertEqual(segment_transcript(transcript), "第一句。第二句。\n第三句。")
+                self.assertEqual(client.post.call_count, 2)
 
     def test_api_failure_preserves_body(self):
+        original = "第一行。\r\n第二行！ "
+        client = self.segment_requests(TimeoutError("test timeout"))
+        with patch("src.paragraphs.httpx.Client", return_value=client):
+            self.assertEqual(segment_transcript(original), original)
+        self.assertEqual(client.post.call_count, 3)
         with patch("src.summarizer.httpx.post", side_effect=TimeoutError("test timeout")):
-            self.assertEqual(segment_transcript("原文"), "原文")
             self.assertEqual(summarize("", "", "原文"), "")
             self.assertEqual(analyze_emotions("", "", "原文"), {})
 
-    def test_segmentation_preserves_punctuation_and_numbers(self):
-        original = "收入100元。\n成本50元！"
-        for changed in ["收入100元，成本50元！", "收入1000元。成本50元！"]:
-            with patch("src.summarizer.httpx.post", return_value=response(changed)):
-                self.assertEqual(segment_transcript(original), original)
-        with patch("src.summarizer.httpx.post", return_value=response("收入100元。成本50元！")):
-            self.assertEqual(segment_transcript(original), "收入100元。成本50元！")
+    def test_segmentation_preserves_text_spaces_and_joins_introduction(self):
+        original = "收入  100元。\n我解释道，\n“成本 50元！还有一笔。”\n他接着讲下一件事。"
+        def answer(*args, **kwargs):
+            rows = self.rows(kwargs)
+            self.assertIn(["参考", "“成本 50元！还有一笔。”", "原文换行"], rows)
+            return response("[4]")
+        client = self.segment_requests(answer)
+        with patch("src.paragraphs.httpx.Client", return_value=client):
+            self.assertEqual(segment_transcript(original),
+                             "收入  100元。我解释道，“成本 50元！还有一笔。”\n他接着讲下一件事。")
 
-    def test_final_body_segmented_once_for_video_and_fallback(self):
+    def test_short_and_unpunctuated_long_text_stay_intact(self):
+        with patch("src.paragraphs.httpx.Client") as client:
+            for body in ("短稿。", "单句" * 5000):
+                self.assertEqual(segment_transcript(body), body)
+            client.assert_not_called()
+
+    def test_structural_lines_remain_whole(self):
+        body = "引言。\n\n章节。小标题。\n\n第一项。说明。\n\n第二项。续。\n\n后记。"
+        with patch("src.paragraphs.httpx.Client") as client:
+            cam = client.return_value.__enter__.return_value
+            self.assertEqual(segment_transcript(body, protected_lines=(2, 4, 6)), body)
+            cam.post.assert_not_called()
+
+    def test_feishu_body_uses_paragraph_blocks_and_preserves_spaces(self):
+        material = VideoMaterial("douyin", "标题", "作者", "https://example.com",
+                                 transcript="一段  两句。  \r\n\r\n  第二段。")
+        for formatter in (to_feishu_blocks, to_feishu_append_blocks):
+            blocks = formatter(material)
+            self.assertEqual(
+                [b["text"]["elements"][0]["text_run"]["content"] for b in blocks[-2:]],
+                ["一段  两句。  ", "  第二段。"],
+            )
+
+    def test_video_prefers_recognized_speech_and_keeps_description_on_failure(self):
         from main import collect
-        for asr, fail in [("完整转写文本。观点转换。", False), ("短", False), ("", True)]:
+
+        for asr in ("短句。", "", "未识别到文本内容", None):
+            description = "一段比语音更长的视频描述。"
             material = VideoMaterial("douyin", "标题", "作者", "https://example.com",
-                                     transcript="原有正文。第二句。")
-            original = material.transcript
+                                     transcript=description)
             with patch("main.fetch_metadata", return_value=material), \
-                    patch("main.extract_audio", side_effect=RuntimeError("失败") if fail else None, return_value=None), \
-                    patch("main.transcribe_audio", return_value=asr), \
-                    patch("main.segment_transcript", side_effect=lambda text: text.replace("。", "。\n")) as segment, \
+                    patch("main.extract_audio", return_value=None), \
+                    patch("main.transcribe_audio", return_value=asr,
+                          side_effect=RuntimeError("下载失败") if asr is None else None), \
+                    patch("main.segment_transcript", side_effect=lambda text: text) as segment, \
                     patch("main.summarize", return_value="摘要"), \
                     patch("main.analyze_emotions", return_value=EMOTIONS):
                 result = collect(material.url)
-            selected = asr if not fail and len(asr) > len(original) else original
-            segment.assert_called_once_with(selected)
-            self.assertEqual(result.material.transcript, selected.replace("。", "。\n"))
+            expected = asr if asr == "短句。" else description
+            segment.assert_called_once_with(expected)
+            self.assertEqual(result.material.transcript, expected)
 
     def test_empty_input_or_missing_key_skips_requests(self):
         with patch("src.summarizer.httpx.post") as post:

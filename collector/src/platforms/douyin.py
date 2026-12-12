@@ -231,7 +231,7 @@ def fetch_metadata(url: str) -> VideoMaterial:
 
     if is_image_text:
         material.content_type = "image_text"
-        material.transcript = desc
+        material.transcript = (detail.get("desc") or "").strip("\r\n")
 
     return material
 

@@ -40,6 +40,17 @@ class DouyinImageTitleTests(unittest.TestCase):
                              ["正文第一段。", "正文第二段。"])
             self.assertTrue(all(b["block_type"] == 2 for b in blocks[-2:]))
 
+    def test_short_article_uses_original_description_without_extracting_audio(self):
+        from main import collect
+        material = self.material(desc="短正文。")
+        with patch("main.fetch_metadata", return_value=material), \
+             patch("main.extract_audio") as audio, \
+             patch("main.summarize", return_value=""), \
+             patch("main.analyze_emotions", return_value={}):
+            result = collect(material.url)
+        audio.assert_not_called()
+        self.assertEqual(result.material.transcript, "短正文。")
+
     def test_video_title_strategy_unchanged(self):
         m = self.material(aweme_type=0)
         self.assertEqual(m.title, "正文第一段。\n正文第二段。")

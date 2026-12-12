@@ -24,9 +24,17 @@ class TikHubPlatformsTests(unittest.TestCase):
         with patch.object(zhihu, "request", return_value=data) as api:
             m = zhihu.fetch_metadata("https://www.zhihu.com/question/123/answer/456")
         api.assert_called_once_with("/api/v1/zhihu/web/fetch_answer_detail", answer_id="456")
-        self.assertEqual(m.transcript, "第一句不修改。\n\n第二句&结束。")
+        self.assertEqual(m.transcript, "第一句不修改。\n第二句&结束。")
         self.assertEqual(m.likes, 23)
         self.assertEqual(m.content_type, "image_text")
+
+    def test_zhihu_heading_and_list_items_keep_structure(self):
+        body, lines = zhihu._parse_body(
+            "<h2>标题。副题。</h2><p>引言。</p><ul>"
+            "<li>第一条。补充。</li><li>第二条。</li></ul><p>结尾。</p>"
+        )
+        self.assertEqual(body, "标题。副题。\n\n引言。\n\n第一条。补充。\n\n第二条。\n\n结尾。")
+        self.assertEqual(lines, [0, 4, 6])
 
     def test_missing_or_truncated_body_rejected(self):
         for data in [dict(id=456, excerpt="摘要"), dict(id=456, content="全文", content_need_truncated=True),

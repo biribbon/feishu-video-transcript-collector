@@ -28,6 +28,7 @@ class VideoMaterial:
     source_url: str = ""  # 用户提交的原始作品分享链接（非 CDN 播放地址）
     emotion_analysis: dict[str, str] = field(default_factory=dict)
     work_id: str = ""  # 平台返回的作品 ID
+    transcript_structure: list[int] = field(default_factory=list)  # 原正文中需保留的结构行（从 0 开始）
 
 
 @dataclass

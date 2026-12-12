@@ -1,5 +1,6 @@
 """输出格式化：生成 Markdown 和飞书 blocks"""
 
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -62,13 +63,13 @@ def to_feishu_blocks(m: VideoMaterial) -> list[dict]:
         _heading("文案全文", level=3),
     ]
 
-    # 文案按段落拆分写入
-    for para in m.transcript.split("\n"):
-        stripped = para.strip()
-        if stripped:
-            blocks.append(_text(stripped))
+    blocks.extend(_transcript_blocks(m.transcript))
 
     return blocks
+
+
+def _transcript_blocks(transcript: str) -> list[dict]:
+    return [_text(para) for para in re.split(r"\r\n|[\r\n]", transcript) if para.strip()]
 
 
 def _heading(content: str, level: int = 1) -> dict:
@@ -148,10 +149,6 @@ def to_feishu_append_blocks(m: VideoMaterial) -> list[dict]:
 
     blocks.append(_heading("文案全文", level=3))
 
-    # 文案按段落拆分写入
-    for para in m.transcript.split("\n"):
-        stripped = para.strip()
-        if stripped:
-            blocks.append(_text(stripped))
+    blocks.extend(_transcript_blocks(m.transcript))
 
     return blocks

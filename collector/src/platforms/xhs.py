@@ -310,7 +310,7 @@ def fetch_metadata(url: str) -> VideoMaterial:
         duration=_duration_seconds(note),
         publish_time=str(note.get("time") or ""),
         content_type="image_text" if is_image_text else "video",
-        transcript=_clean_text(note.get("desc") or "") if is_image_text else "",
+        transcript=(note.get("desc") or "").strip("\r\n") if is_image_text else "",
     )
 
 

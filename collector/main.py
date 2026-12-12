@@ -44,20 +44,19 @@ def collect(url: str) -> CollectResult:
     audio_path = None
 
     if material.content_type == "image_text" and (
-        material.platform == "zhihu" or len(material.transcript) >= 200
+        material.platform in ("zhihu", "xiaohongshu") or material.transcript.strip()
     ):
-        # 图文且正文够长：直接用 desc
+        # 图文有作者正文时，直接采集原文。
         logger.info("图文内容，正文 %d 字，跳过音频提取", len(material.transcript))
     else:
-        # 视频 或 图文但正文太短（可能有配音）：提取音频 → ASR → 语义分段
+        # 视频或无正文的抖音图文：提取音频并转写。
         if material.content_type == "image_text":
             logger.info("图文内容但正文仅 %d 字，尝试音频提取", len(material.transcript))
         try:
             audio_path = extract_audio(url)
             material.audio_path = str(audio_path)
             asr_text = transcribe_audio(audio_path)
-            # ASR 结果比 desc 长就用 ASR
-            if len(asr_text) > len(material.transcript):
+            if asr_text.strip() and asr_text != "未识别到文本内容":
                 material.transcript = asr_text
         except Exception as e:
             logger.warning("音频提取/ASR 失败，保留已有正文: %s", e)
@@ -65,7 +64,8 @@ def collect(url: str) -> CollectResult:
                 raise
 
     # 确定最终正文后统一分段：包括图文、ASR 和音频失败时保留的正文。
-    material.transcript = segment_transcript(material.transcript)
+    structure = {"protected_lines": tuple(material.transcript_structure)} if material.transcript_structure else {}
+    material.transcript = segment_transcript(material.transcript, **structure)
 
     # 检查 ASR 质量：每分钟少于 200 字可能漏内容
     content_warning = ""
