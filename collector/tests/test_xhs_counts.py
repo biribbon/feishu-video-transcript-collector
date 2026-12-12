@@ -19,7 +19,7 @@ class XhsCountTests(unittest.TestCase):
         note = {"title": "测试", "interactInfo": {
             "likedCount": "1.2万", "collectedCount": "2,345", "commentCount": "1.1万"},
             "video": {"duration": 15000}}
-        with patch("src.platforms.xhs._fetch_note", return_value=(note, "https://example.com")):
+        with patch("src.platforms.xhs._fetch_note_tikhub", return_value=(note, "https://example.com")):
             material = fetch_metadata("https://xhslink.cn/o/test")
         self.assertEqual((material.likes, material.favorites, material.comments), (12000, 2345, 11000))
         self.assertEqual(material.duration, 15)
