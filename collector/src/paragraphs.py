@@ -93,6 +93,7 @@ def _batch_ranges(rows: list[str]):
 def _ask(client: httpx.Client, url: str, model: str, payload: dict, allowed: set[int]) -> set[int]:
     response = client.post(url, json={
         "model": model,
+        "enable_thinking": False,
         "temperature": 0,
         "max_tokens": 384,
         "messages": [

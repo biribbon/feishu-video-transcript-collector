@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).parent.parent / ".env")
 
 from src.platform import extract_audio, fetch_metadata
-from src.summarizer import analyze_emotions, segment_transcript, summarize
+from src.summarizer import analyze_emotions, correct_asr_transcript, segment_transcript, summarize
 from src.transcriber import transcribe_audio
 from src.types import CollectResult
 
@@ -57,7 +57,7 @@ def collect(url: str) -> CollectResult:
             material.audio_path = str(audio_path)
             asr_text = transcribe_audio(audio_path)
             if asr_text.strip() and asr_text != "未识别到文本内容":
-                material.transcript = asr_text
+                material.transcript = correct_asr_transcript(material.title, asr_text)
         except Exception as e:
             logger.warning("音频提取/ASR 失败，保留已有正文: %s", e)
             if not material.transcript:

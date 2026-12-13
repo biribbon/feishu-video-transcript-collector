@@ -146,11 +146,16 @@ class FullTextAnalysisTests(unittest.TestCase):
                     patch("main.extract_audio", return_value=None), \
                     patch("main.transcribe_audio", return_value=asr,
                           side_effect=RuntimeError("下载失败") if asr is None else None), \
+                    patch("main.correct_asr_transcript", return_value="短句。") as proofread, \
                     patch("main.segment_transcript", side_effect=lambda text: text) as segment, \
                     patch("main.summarize", return_value="摘要"), \
                     patch("main.analyze_emotions", return_value=EMOTIONS):
                 result = collect(material.url)
             expected = asr if asr == "短句。" else description
+            if asr == "短句。":
+                proofread.assert_called_once_with("标题", asr)
+            else:
+                proofread.assert_not_called()
             segment.assert_called_once_with(expected)
             self.assertEqual(result.material.transcript, expected)
 

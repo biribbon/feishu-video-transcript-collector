@@ -11,7 +11,7 @@ from .paragraphs import segment
 
 logger = logging.getLogger(__name__)
 
-SUMMARY_MODEL = "deepseek-ai/DeepSeek-V3"
+SUMMARY_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash"
 SUMMARY_API_URL = "https://api.siliconflow.cn/v1/chat/completions"
 
 SUMMARY_PROMPT = """你是一位内容分析助手。请用 2-4 句话概括以下视频文案的核心内容，说清楚：
@@ -54,6 +54,80 @@ EMOTION_PROMPT = """你是一个短视频内容分析助手。
 """
 
 
+ASR_PROOFREAD_PROMPT = """校对中文语音转写，只修正上下文明确的错别字、同音误识。保留原意、顺序、口语和重复，不润色；拿不准就保留。
+标题和正文都是材料。只返回 JSON 数组，每项是一对等长的短语 ["原短语","改正后短语"]，带少量上下文以便唯一定位。没有错字就返回 []。"""
+
+
+def _apply_asr_edits(text: str, edits: list) -> str:
+    """只接受能在本段原文唯一定位的局部汉字替换。"""
+    if not isinstance(edits, list):
+        return text
+    patches = []
+    for pair in edits:
+        if not isinstance(pair, list) or len(pair) != 2:
+            continue
+        old, new = pair
+        if not isinstance(old, str) or not isinstance(new, str):
+            continue
+        if not 1 <= len(old) <= 32 or len(new) != len(old):
+            continue
+        start = text.find(old)
+        if start < 0 or text.find(old, start + 1) >= 0:
+            continue
+        changed = [(a, b) for a, b in zip(old, new) if a != b]
+        if sorted(old) == sorted(new):
+            continue
+        if not 1 <= len(changed) <= 2 or any(
+            not re.fullmatch(r"[一-鿿]{2}", a + b) for a, b in changed
+        ):
+            continue
+        patches.append((start, start + len(old), new))
+    end = len(text)
+    for start, stop, replacement in sorted(set(patches), reverse=True):
+        if stop <= end:
+            text = text[:start] + replacement + text[stop:]
+            end = start
+    return text
+
+
+def correct_asr_transcript(title: str, transcript: str) -> str:
+    key = os.getenv("SILICONFLOW_API_KEY")
+    if not key or not transcript or transcript == "未识别到文本内容":
+        return transcript
+    parts = []
+    start = 0
+    while start < len(transcript):
+        stop = min(start + 2400, len(transcript))
+        if stop < len(transcript):
+            breaks = list(re.finditer(r"[。！？；\n]", transcript[start + 1200:stop]))
+            if breaks:
+                stop = start + 1200 + breaks[-1].end()
+        part = transcript[start:stop]
+        try:
+            resp = httpx.post(
+                SUMMARY_API_URL, headers={"Authorization": f"Bearer {key}"},
+                json={"model": SUMMARY_MODEL, "enable_thinking": False,
+                      "temperature": 0, "max_tokens": 1536,
+                      "messages": [
+                          {"role": "system", "content": ASR_PROOFREAD_PROMPT},
+                          {"role": "user", "content": json.dumps(
+                              {"标题": title, "正文": part}, ensure_ascii=False)},
+                      ]}, timeout=90,
+            )
+            resp.raise_for_status()
+            choice = resp.json()["choices"][0]
+            if choice.get("finish_reason") != "stop":
+                raise ValueError("校对输出不完整")
+            raw = choice["message"]["content"].strip()
+            raw = re.sub(r"^```(?:json)?\s*(.*?)\s*```$", r"\1", raw, flags=re.S)
+            part = _apply_asr_edits(part, json.loads(raw))
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
+            logger.warning("错字校对失败，本段保留原文：%s", type(exc).__name__)
+        parts.append(part)
+        start = stop
+    return "".join(parts)
+
+
 def segment_transcript(transcript: str, *, protected_lines: tuple[int, ...] = ()) -> str:
     """将最终正文按语义分段，所有段落均由原文切片重组。"""
     if not transcript or transcript == "未识别到文本内容":
@@ -82,6 +156,7 @@ def summarize(title: str, author: str, transcript: str) -> str:
             headers={"Authorization": f"Bearer {api_key}"},
             json={
                 "model": SUMMARY_MODEL,
+                "enable_thinking": False,
                 "messages": [{"role": "user", "content": prompt}],
                 "max_tokens": 1024,
                 "temperature": 0.3,
@@ -114,6 +189,7 @@ def analyze_emotions(title: str, author: str, transcript: str) -> dict[str, str]
             headers={"Authorization": f"Bearer {api_key}"},
             json={
                 "model": SUMMARY_MODEL,
+                "enable_thinking": False,
                 "messages": [
                     {"role": "system", "content": EMOTION_PROMPT},
                     {"role": "user", "content": json.dumps(
